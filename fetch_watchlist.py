@@ -151,13 +151,17 @@ def main():
             print(f"[{label}] 수집된 시세 데이터가 없어 건너뜁니다.")
             continue
 
+        latest_dates = sorted(result_df["기준일자"].dropna().unique().tolist())
         latest_path = src["latest_file"]
         history_path = os.path.join("history", f"{src['history_prefix']}_{kst_now.strftime('%Y%m%d')}.csv")
 
         result_df.to_csv(latest_path, index=False, encoding="utf-8-sig")
         result_df.to_csv(history_path, index=False, encoding="utf-8-sig")
         total_saved_sources += 1
-        print(f"[{label}] 저장 완료: {latest_path}, {history_path} ({len(result_df)}종목)")
+        print(
+            f"[{label}] 저장 완료: {latest_path}, {history_path} "
+            f"({len(result_df)}종목, 데이터 기준일자={latest_dates}, 조회시각_KST={kst_now.strftime('%H:%M:%S')})"
+        )
 
     if total_saved_sources == 0:
         raise RuntimeError("모든 소스에서 수집된 시세 데이터가 없어 CSV 저장을 중단합니다.")
