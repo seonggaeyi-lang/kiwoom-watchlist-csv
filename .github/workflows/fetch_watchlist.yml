@@ -1,8 +1,8 @@
-name: Fetch Watchlist CSV
+name: Fetch Watchlist CSVs
 
 on:
   schedule:
-    # KST 평일 15:40 = UTC 06:40 (필요에 따라 cron 수정)
+    # KST 평일 15:40 = UTC 06:40 (필요에 따라 시각 조정 가능)
     - cron: "40 6 * * 1-5"
   workflow_dispatch:
 
@@ -27,14 +27,14 @@ jobs:
           SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
         run: python fetch_watchlist.py
 
-      - name: Commit and push CSV
+      - name: Commit and push CSVs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add watchlist_result.csv history/
+          git add yeokmae_result.csv weekly_result.csv monthly_result.csv history/
           if git diff --staged --quiet; then
             echo "변경된 CSV 내용이 없습니다."
           else
-            git commit -m "Update watchlist CSV ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
+            git commit -m "Update watchlist CSVs ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
             git push
           fi
