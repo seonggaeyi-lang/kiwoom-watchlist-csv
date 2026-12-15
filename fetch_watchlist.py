@@ -11,7 +11,7 @@ SOURCES = [
     {
         "key": "yeokmae",
         "label": "역매공파",
-        "url": os.environ.get("SHEET_CSV_URL", "").strip(),
+        "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQdLIUDy6oBjk77ox_lPdAsZjijkXMiwX3hrwtc1WzC69OuQRxHbCfUoIJghuq6h5bRYA8cAknVIpzU/pub?output=csv",
         "latest_file": "yeokmae_result.csv",
         "history_prefix": "yeokmae",
     },
