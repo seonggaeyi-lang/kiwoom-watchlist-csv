@@ -5,13 +5,37 @@ import FinanceDataReader as fdr
 import pandas as pd
 import requests
 
-SHEET_CSV_URL = os.environ.get("SHEET_CSV_URL", "").strip()
 DAILY_MA_WINDOWS = [5, 10, 20, 60, 112, 120, 200, 224, 448]
 
+SOURCES = [
+    {
+        "key": "yeokmae",
+        "label": "역매공파",
+        "url": os.environ.get("SHEET_CSV_URL", "").strip(),
+        "latest_file": "yeokmae_result.csv",
+        "history_prefix": "yeokmae",
+    },
+    {
+        "key": "weekly",
+        "label": "주봉투자",
+        "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYTMk2uy5nKSbmGWePnMiXFrpjc3I2lmoaSo2u4xYiWhTs-Njs2sT7_jTLu7Hn1F6dVw8zbaucanDd/pub?output=csv",
+        "latest_file": "weekly_result.csv",
+        "history_prefix": "weekly",
+    },
+    {
+        "key": "monthly",
+        "label": "월봉투자",
+        "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vS9ObFpYX7sDkQwYQ726FjIAYbXZkn1YXPgCsYoWXOZN9pTNGxMNF2i-pizoAtIZEhcLlUYfGROe6Gj/pub?output=csv",
+        "latest_file": "monthly_result.csv",
+        "history_prefix": "monthly",
+    },
+]
 
-def load_watchlist_from_sheet(url: str) -> list[dict[str, str]]:
+
+def load_watchlist_from_sheet(url: str, label: str) -> list[dict[str, str]]:
     if not url:
-        raise RuntimeError("SHEET_CSV_URL 환경변수가 설정되지 않았습니다.")
+        print(f"[{label}] CSV URL이 비어 있어 건너뜁니다.")
+        return []
 
     res = requests.get(url, timeout=15)
     res.raise_for_status()
@@ -61,7 +85,6 @@ def calc_periodic_ma10(close_series: pd.Series, rule: str, col_name: str) -> dic
         s.index = pd.to_datetime(s.index)
     s = s.sort_index()
 
-    # 거래일이 없는 기간은 앞 종가로 채운 뒤 주봉/월봉 종가 추출
     daily_filled = s.ffill()
     period_close = daily_filled.resample(rule).last().dropna()
 
@@ -71,26 +94,18 @@ def calc_periodic_ma10(close_series: pd.Series, rule: str, col_name: str) -> dic
     return {col_name: None}
 
 
-def main():
-    targets = load_watchlist_from_sheet(SHEET_CSV_URL)
-    if not targets:
-        raise RuntimeError("스프레드시트에 활성화된(enabled=TRUE) 종목이 없습니다.")
-
-    kst_now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
-    # 일봉 448선 및 주봉/월봉 10선 계산을 위해 1200일 전부터 조회
-    start_date = (kst_now - datetime.timedelta(days=1200)).strftime("%Y-%m-%d")
+def fetch_source_df(targets: list[dict[str, str]], start_date: str, kst_now: datetime.datetime, label: str) -> pd.DataFrame:
     rows = []
-
     for item in targets:
         code = item["code"]
         df_price = fdr.DataReader(code, start_date)
         if df_price is None or df_price.empty or "Close" not in df_price.columns:
-            print(f"[{code}] 시세 조회 실패 또는 데이터 없음")
+            print(f"[{label}:{code}] 시세 조회 실패 또는 데이터 없음")
             continue
 
         df_price = df_price.dropna(subset=["Close"]).sort_index()
         if df_price.empty:
-            print(f"[{code}] 유효한 종가 데이터 없음")
+            print(f"[{label}:{code}] 유효한 종가 데이터 없음")
             continue
 
         close_series = df_price["Close"].astype(float)
@@ -114,16 +129,38 @@ def main():
         row_data.update(calc_periodic_ma10(close_series, "ME", "mma10"))
         rows.append(row_data)
 
-    if not rows:
-        raise RuntimeError("수집된 시세 데이터가 없어 CSV 저장을 중단합니다.")
+    return pd.DataFrame(rows)
 
-    result_df = pd.DataFrame(rows)
-    result_df.to_csv("watchlist_result.csv", index=False, encoding="utf-8-sig")
 
+def main():
+    kst_now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+    start_date = (kst_now - datetime.timedelta(days=1200)).strftime("%Y-%m-%d")
     os.makedirs("history", exist_ok=True)
-    history_path = os.path.join("history", f"watchlist_{kst_now.strftime('%Y%m%d')}.csv")
-    result_df.to_csv(history_path, index=False, encoding="utf-8-sig")
-    print(f"저장 완료: watchlist_result.csv, {history_path} ({len(rows)}종목)")
+
+    total_saved_sources = 0
+
+    for src in SOURCES:
+        label = src["label"]
+        targets = load_watchlist_from_sheet(src["url"], label)
+        if not targets:
+            print(f"[{label}] 활성화된 종목이 없어 건너뜁니다.")
+            continue
+
+        result_df = fetch_source_df(targets, start_date, kst_now, label)
+        if result_df.empty:
+            print(f"[{label}] 수집된 시세 데이터가 없어 건너뜁니다.")
+            continue
+
+        latest_path = src["latest_file"]
+        history_path = os.path.join("history", f"{src['history_prefix']}_{kst_now.strftime('%Y%m%d')}.csv")
+
+        result_df.to_csv(latest_path, index=False, encoding="utf-8-sig")
+        result_df.to_csv(history_path, index=False, encoding="utf-8-sig")
+        total_saved_sources += 1
+        print(f"[{label}] 저장 완료: {latest_path}, {history_path} ({len(result_df)}종목)")
+
+    if total_saved_sources == 0:
+        raise RuntimeError("모든 소스에서 수집된 시세 데이터가 없어 CSV 저장을 중단합니다.")
 
 
 if __name__ == "__main__":
