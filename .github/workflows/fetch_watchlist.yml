@@ -2,8 +2,8 @@ name: Fetch Watchlist CSVs
 
 on:
   schedule:
-    # KST 평일 15:40 = UTC 06:40 (필요에 따라 시각 조정 가능)
-    - cron: "40 6 * * 1-5"
+    # KST 평일 15:50 = UTC 06:50
+    - cron: "50 6 * * 1-5"
   workflow_dispatch:
 
 jobs:
@@ -23,8 +23,6 @@ jobs:
         run: pip install finance-datareader pandas requests
 
       - name: Run watchlist fetcher
-        env:
-          SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
         run: python fetch_watchlist.py
 
       - name: Commit and push CSVs
