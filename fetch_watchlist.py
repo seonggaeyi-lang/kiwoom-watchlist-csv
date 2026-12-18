@@ -1,6 +1,5 @@
 import datetime
 import io
-import os
 import FinanceDataReader as fdr
 import pandas as pd
 import requests
@@ -13,21 +12,18 @@ SOURCES = [
         "label": "역매공파",
         "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQdLIUDy6oBjk77ox_lPdAsZjijkXMiwX3hrwtc1WzC69OuQRxHbCfUoIJghuq6h5bRYA8cAknVIpzU/pub?output=csv",
         "latest_file": "yeokmae_result.csv",
-        "history_prefix": "yeokmae",
     },
     {
         "key": "weekly",
         "label": "주봉투자",
         "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYTMk2uy5nKSbmGWePnMiXFrpjc3I2lmoaSo2u4xYiWhTs-Njs2sT7_jTLu7Hn1F6dVw8zbaucanDd/pub?output=csv",
         "latest_file": "weekly_result.csv",
-        "history_prefix": "weekly",
     },
     {
         "key": "monthly",
         "label": "월봉투자",
         "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vS9ObFpYX7sDkQwYQ726FjIAYbXZkn1YXPgCsYoWXOZN9pTNGxMNF2i-pizoAtIZEhcLlUYfGROe6Gj/pub?output=csv",
         "latest_file": "monthly_result.csv",
-        "history_prefix": "monthly",
     },
 ]
 
@@ -135,7 +131,6 @@ def fetch_source_df(targets: list[dict[str, str]], start_date: str, kst_now: dat
 def main():
     kst_now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     start_date = (kst_now - datetime.timedelta(days=1200)).strftime("%Y-%m-%d")
-    os.makedirs("history", exist_ok=True)
 
     total_saved_sources = 0
 
@@ -153,13 +148,11 @@ def main():
 
         latest_dates = sorted(result_df["기준일자"].dropna().unique().tolist())
         latest_path = src["latest_file"]
-        history_path = os.path.join("history", f"{src['history_prefix']}_{kst_now.strftime('%Y%m%d')}.csv")
 
         result_df.to_csv(latest_path, index=False, encoding="utf-8-sig")
-        result_df.to_csv(history_path, index=False, encoding="utf-8-sig")
         total_saved_sources += 1
         print(
-            f"[{label}] 저장 완료: {latest_path}, {history_path} "
+            f"[{label}] 저장 완료: {latest_path} "
             f"({len(result_df)}종목, 데이터 기준일자={latest_dates}, 조회시각_KST={kst_now.strftime('%H:%M:%S')})"
         )
 
